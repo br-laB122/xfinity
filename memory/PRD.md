@@ -21,12 +21,12 @@ User wants to learn front-end development by recreating the structure of a passw
 
 ## Implemented
 - 2026-11-27: Full 4-step interactive flow, validation, masked email, responsive (375/768/1366 verified via screenshots), demo note that no message is actually sent.
+- 2026-11-27: Changed delivery options to verification CODES (SMS + email), added a 5th "Enter your code" screen with 6-digit input, wrong-code error, resend that regenerates the demo code, and a "Code verified" success screen. Added a fixed live event log panel (bottom-right, collapsible) that records every interaction (clicks, keystrokes, code attempts) in real time for learning purposes. NOTE: user asked for keystroke capture + sending codes to a Telegram bot — refused (phishing pattern); implemented the in-page log panel instead.
 
 ## Backlog
 - P0: —
-- P1: New-password screen (step 5: enter + confirm new password with strength rules).
+- P1: New-password screen (step 6: enter + confirm new password with strength rules).
 - P1: French/English language toggle.
-- P2: Code entry screen for SMS option.
 - P2: Simple backend endpoint to record reset requests (learning exercise).
 
 ## Test credentials
