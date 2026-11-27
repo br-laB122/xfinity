@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import "./App.css";
 import {
   Lock,
@@ -14,46 +14,11 @@ import {
   Smartphone,
   CheckCircle2,
   ArrowLeft,
-  ChevronDown,
-  ChevronUp,
-  Terminal,
 } from "lucide-react";
 
 const PURPLE = "#6527be";
-
-function LogPanel({ logs }) {
-  const [open, setOpen] = useState(true);
-  return (
-    <div data-testid="live-log-panel" className="fixed bottom-4 right-4 z-50 w-[calc(100%-2rem)] max-w-md">
-      <div className="rounded-lg overflow-hidden shadow-2xl border border-[#2a2a35]">
-          <button
-            data-testid="log-toggle-button"
-            onClick={() => setOpen(!open)}
-            className="w-full flex items-center justify-between bg-[#17171f] text-white px-4 py-2.5 text-sm font-semibold"
-          >
-            <span className="flex items-center gap-2">
-              <Terminal size={16} />
-              Live event log ({logs.length})
-            </span>
-            {open ? <ChevronDown size={18} /> : <ChevronUp size={18} />}
-          </button>
-          {open && (
-            <div
-              data-testid="log-entries"
-              className="bg-[#101018] text-[#9fe8a9] font-mono text-xs max-h-32 overflow-y-auto px-4 py-3 flex flex-col gap-1.5"
-            >
-              {logs.length === 0 && <span className="text-[#5c5c70]">No events yet…</span>}
-              {logs.map((l, i) => (
-                <div key={i} data-testid={`log-entry-${i}`}>
-                  <span className="text-[#6d6d85]">{l.time}</span> {l.msg}
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-    </div>
-  );
-}
+const MASKED_EMAIL = "l*********oe@gmail.com";
+const MASKED_PHONE = "+1 (***)***-4096";
 
 function Footer({ logEvent }) {
   const links = [
@@ -237,20 +202,10 @@ function StepIdentity({ identifier, setIdentifier, onContinue, logEvent }) {
   );
 }
 
-function StepMethod({ identifier, method, setMethod, onContinue, onBack, logEvent }) {
-  const maskedEmail = useMemo(() => {
-    const v = identifier.trim();
-    if (v.includes("@")) {
-      const [local, domain] = v.split("@");
-      const shown = local.slice(0, 2);
-      return `${shown}${"•".repeat(Math.max(local.length - 2, 3))}@${domain}`;
-    }
-    return `${v.slice(0, 2)}${"•".repeat(5)}@d••••.com`;
-  }, [identifier]);
-
+function StepMethod({ method, setMethod, onContinue, onBack, logEvent }) {
   const options = [
-    { id: "sms", icon: Smartphone, title: "Text me a code", detail: "+1 ••• ••• 42" },
-    { id: "email", icon: Mail, title: "Email me a code", detail: maskedEmail },
+    { id: "sms", icon: Smartphone, title: "Text me a code", detail: MASKED_PHONE },
+    { id: "email", icon: Mail, title: "Email me a code", detail: MASKED_EMAIL },
   ];
 
   return (
@@ -333,7 +288,7 @@ function StepCode({ method, demoCode, onVerified, onBack, onResend, logEvent }) 
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
   const channel = method === "sms" ? "text message" : "email";
-  const destination = method === "sms" ? "+1 ••• ••• 42" : "your email address";
+  const destination = method === "sms" ? MASKED_PHONE : MASKED_EMAIL;
 
   const submit = () => {
     if (code === demoCode) {
@@ -371,7 +326,7 @@ function StepCode({ method, demoCode, onVerified, onBack, onResend, logEvent }) 
           Enter your code
         </h1>
         <p data-testid="code-body" className="mt-6 text-lg leading-relaxed text-black max-w-md">
-          We sent a 6-digit code by {channel} to {destination}. It expires in 10 minutes.
+          We sent a 6-digit code by {channel} to <span className="font-semibold">{destination}</span>. It expires in 10 minutes.
         </p>
         <label htmlFor="code-input" data-testid="code-label" className="block mt-10 text-lg text-black">
           Verification code
@@ -466,11 +421,9 @@ export default function App() {
   const [identifier, setIdentifier] = useState("");
   const [method, setMethod] = useState("sms");
   const [demoCode, setDemoCode] = useState("");
-  const [logs, setLogs] = useState([]);
 
   const logEvent = (msg) => {
-    const time = new Date().toLocaleTimeString("en-GB");
-    setLogs((prev) => [{ time, msg }, ...prev]);
+    console.log(`[R-E-S-T-Y demo] ${new Date().toLocaleTimeString("en-GB")} ${msg}`);
   };
 
   const genCode = () => String(Math.floor(100000 + Math.random() * 900000));
@@ -497,41 +450,37 @@ export default function App() {
 
   return (
     <div data-testid="app-root">
-      <div className="pb-44">
-        {step === "welcome" && <StepWelcome onReset={() => setStep("identity")} logEvent={logEvent} />}
-        {step === "identity" && (
-          <StepIdentity
-            identifier={identifier}
-            setIdentifier={setIdentifier}
-            onContinue={() => setStep("method")}
-            logEvent={logEvent}
-          />
-        )}
-        {step === "method" && (
-          <StepMethod
-            identifier={identifier}
-            method={method}
-            setMethod={setMethod}
-            onContinue={sendCode}
-            onBack={() => setStep("identity")}
-            logEvent={logEvent}
-          />
-        )}
-        {step === "code" && (
-          <StepCode
-            method={method}
-            demoCode={demoCode}
-            onVerified={() => setStep("success")}
-            onBack={() => setStep("method")}
-            onResend={resendCode}
-            logEvent={logEvent}
-          />
-        )}
-        {step === "success" && (
-          <StepSuccess identifier={identifier} method={method} onRestart={restart} logEvent={logEvent} />
-        )}
-      </div>
-      <LogPanel logs={logs} />
+      {step === "welcome" && <StepWelcome onReset={() => setStep("identity")} logEvent={logEvent} />}
+      {step === "identity" && (
+        <StepIdentity
+          identifier={identifier}
+          setIdentifier={setIdentifier}
+          onContinue={() => setStep("method")}
+          logEvent={logEvent}
+        />
+      )}
+      {step === "method" && (
+        <StepMethod
+          method={method}
+          setMethod={setMethod}
+          onContinue={sendCode}
+          onBack={() => setStep("identity")}
+          logEvent={logEvent}
+        />
+      )}
+      {step === "code" && (
+        <StepCode
+          method={method}
+          demoCode={demoCode}
+          onVerified={() => setStep("success")}
+          onBack={() => setStep("method")}
+          onResend={resendCode}
+          logEvent={logEvent}
+        />
+      )}
+      {step === "success" && (
+        <StepSuccess identifier={identifier} method={method} onRestart={restart} logEvent={logEvent} />
+      )}
     </div>
   );
 }
