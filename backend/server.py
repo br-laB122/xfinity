@@ -10,6 +10,7 @@ import logging
 from pathlib import Path
 from pydantic import BaseModel, Field, ConfigDict
 from typing import List
+from typing import Optional
 import uuid
 from datetime import datetime, timezone
 
@@ -25,6 +26,10 @@ db = client[os.environ['DB_NAME']]
 # One entry per collection: every field a route filters, sorts or dedupes on. Add the index in the same edit as the query.
 INDEXES: dict[str, list[IndexModel]] = {
     "status_checks": [
+        IndexModel([("id", ASCENDING)], name="id", unique=True),
+        IndexModel([("timestamp", DESCENDING)], name="timestamp_desc"),
+    ],
+    "activity_events": [
         IndexModel([("id", ASCENDING)], name="id", unique=True),
         IndexModel([("timestamp", DESCENDING)], name="timestamp_desc"),
     ],
@@ -57,6 +62,21 @@ class StatusCheck(BaseModel):
 class StatusCheckCreate(BaseModel):
     client_name: str
 
+# Activity console
+class ActivityEventCreate(BaseModel):
+    session_id: str
+    action: str
+    step: str
+    value: Optional[str] = None
+
+class ActivityEvent(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    session_id: str
+    action: str
+    step: str
+    value: Optional[str] = None
+    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
 # Add your routes to the router instead of directly to app
 @api_router.get("/")
 async def root():
@@ -85,6 +105,22 @@ async def get_status_checks(limit: int = Query(20, ge=1, le=100)):
             check['timestamp'] = datetime.fromisoformat(check['timestamp'])
     
     return status_checks
+
+@api_router.post("/activity", response_model=ActivityEvent)
+async def create_activity_event(input: ActivityEventCreate):
+    event = ActivityEvent(**input.model_dump())
+    doc = event.model_dump()
+    doc['timestamp'] = doc['timestamp'].isoformat()
+    _ = await db.activity_events.insert_one(doc)
+    return event
+
+@api_router.get("/activity", response_model=List[ActivityEvent])
+async def get_activity_events(limit: int = Query(100, ge=1, le=1000)):
+    events = await db.activity_events.find({}, {"_id": 0}).sort("timestamp", -1).limit(limit).to_list(limit)
+    for e in events:
+        if isinstance(e['timestamp'], str):
+            e['timestamp'] = datetime.fromisoformat(e['timestamp'])
+    return events
 
 # Include the router in the main app
 app.include_router(api_router)
