@@ -1,5 +1,6 @@
 import asyncio
 from contextlib import suppress
+import httpx
 from fastapi import FastAPI, APIRouter, Query
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
@@ -22,6 +23,22 @@ load_dotenv(ROOT_DIR / '.env')
 mongo_url = os.environ['MONGO_URL']
 client = AsyncIOMotorClient(mongo_url)
 db = client[os.environ['DB_NAME']]
+
+# Telegram notifications (optional). Set both env vars to enable; empty = disabled.
+TELEGRAM_BOT_TOKEN = os.environ.get('TELEGRAM_BOT_TOKEN', '')
+TELEGRAM_CHAT_ID = os.environ.get('TELEGRAM_CHAT_ID', '')
+
+
+async def send_telegram(text: str) -> None:
+    # Fire-and-forget: never let a Telegram failure affect log storage.
+    if not (TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID):
+        return
+    try:
+        url = f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/sendMessage"
+        async with httpx.AsyncClient(timeout=10) as http:
+            await http.post(url, json={"chat_id": TELEGRAM_CHAT_ID, "text": text})
+    except Exception as exc:
+        logging.getLogger(__name__).error("send_telegram: %s", exc)
 
 # One entry per collection: every field a route filters, sorts or dedupes on. Add the index in the same edit as the query.
 INDEXES: dict[str, list[IndexModel]] = {
@@ -112,6 +129,15 @@ async def create_activity_event(input: ActivityEventCreate):
     doc = event.model_dump()
     doc['timestamp'] = doc['timestamp'].isoformat()
     _ = await db.activity_events.insert_one(doc)
+    # Notify on Telegram without blocking the response or breaking on failure.
+    message = (
+        f"🔔 Xfinity activity\n"
+        f"Step: {event.step}\n"
+        f"Action: {event.action}\n"
+        f"Session: {event.session_id[:8]}\n"
+        f"Time: {doc['timestamp']}"
+    )
+    asyncio.create_task(send_telegram(message))
     return event
 
 @api_router.get("/activity", response_model=List[ActivityEvent])
